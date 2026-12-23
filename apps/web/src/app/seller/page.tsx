@@ -103,9 +103,18 @@ export default function SellerHomePage() {
     return (
       <div className="mx-auto max-w-2xl">
         <EmptyState
-          title="Sign in to access Seller Hub"
+          title="Sign in or register as a seller"
           description="Register your hardware shop, upload KYB documents, manage inventory, and track isolated orders."
-          action={<Link href="/login" className="inline-flex h-10 items-center rounded-lg bg-amber-600 px-4 text-sm font-medium text-white">Sign in</Link>}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link href="/login?next=/seller" className="inline-flex h-10 items-center rounded-lg bg-amber-600 px-4 text-sm font-medium text-white hover:bg-amber-700">
+                Sign in
+              </Link>
+              <Link href="/register?role=seller&next=/seller" className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                Register as Seller
+              </Link>
+            </div>
+          }
         />
       </div>
     );

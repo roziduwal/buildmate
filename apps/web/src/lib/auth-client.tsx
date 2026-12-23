@@ -96,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     } finally {
       clearSession();
+      window.location.assign('/login');
     }
   }, [clearSession]);
 

@@ -1,24 +1,32 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button, Card } from '@buildmate/ui';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
-
-type CustomerType = 'INDIVIDUAL' | 'BUSINESS' | 'CONTRACTOR' | 'PROFESSIONAL_BUYER';
 
 type RegisterFieldErrors = {
   fullName?: string;
   email?: string;
   phone?: string;
-  companyName?: string;
-  panVatNumber?: string;
   password?: string;
   confirmPassword?: string;
 };
 
-export default function RegisterPage() {
+function RegisterFormContent() {
+  const searchParams = useSearchParams();
+  const isSellerIntent = searchParams.get('role') === 'seller';
+  const rawNext = searchParams.get('next');
+  const safeNext =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')
+      ? rawNext
+      : isSellerIntent
+        ? '/seller'
+        : null;
+  const loginHref = safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : '/login';
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -26,15 +34,10 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [customerType, setCustomerType] = useState<CustomerType>('INDIVIDUAL');
-  const [companyName, setCompanyName] = useState('');
-  const [panVatNumber, setPanVatNumber] = useState('');
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const needsBusiness = customerType !== 'INDIVIDUAL';
 
   function clearField(field: keyof RegisterFieldErrors) {
     if (fieldErrors[field]) {
@@ -64,14 +67,6 @@ export default function RegisterPage() {
       if (!/^\+?\d{7,15}$/.test(normalized)) {
         next.phone = 'Enter a valid phone number (7–15 digits, e.g., +977 98XXXXXXXX).';
       }
-    }
-
-    if (needsBusiness && companyName.trim() && companyName.trim().length < 2) {
-      next.companyName = 'Company name must be at least 2 characters.';
-    }
-
-    if (needsBusiness && panVatNumber.trim() && panVatNumber.trim().length < 4) {
-      next.panVatNumber = 'PAN / VAT number must be at least 4 characters.';
     }
 
     if (!password) {
@@ -110,9 +105,7 @@ export default function RegisterPage() {
           email: email.trim(),
           ...(normalizedPhone ? { phone: normalizedPhone } : {}),
           password,
-          customerType,
-          ...(needsBusiness && companyName.trim() ? { companyName: companyName.trim() } : {}),
-          ...(needsBusiness && panVatNumber.trim() ? { panVatNumber: panVatNumber.trim() } : {}),
+          customerType: 'INDIVIDUAL',
         }),
       });
       setSuccessMessage(response.data.message);
@@ -124,8 +117,6 @@ export default function RegisterPage() {
             fullName: true,
             email: true,
             phone: true,
-            companyName: true,
-            panVatNumber: true,
             password: true,
           }) {
             mapped[d.field as keyof RegisterFieldErrors] = d.message;
@@ -152,9 +143,13 @@ export default function RegisterPage() {
 
   return (
     <Card className="p-8">
-      <h2 className="text-2xl font-bold text-slate-900">Create account</h2>
+      <h2 className="text-2xl font-bold text-slate-900">
+        {isSellerIntent ? 'Become a Seller' : 'Create customer account'}
+      </h2>
       <p className="mt-1 text-sm text-slate-600">
-        Start buying or submit a seller/supplier application after verification.
+        {isSellerIntent
+          ? 'Step 1: Create your owner account. After signing in, submit your hardware shop details for KYB verification.'
+          : 'Sign up as a customer to browse products, compare sellers, and place orders.'}
       </p>
 
       {successMessage ? (
@@ -163,9 +158,13 @@ export default function RegisterPage() {
           className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
         >
           <p className="font-medium">Registration successful</p>
-          <p className="mt-1">{successMessage}</p>
-          <Link href="/login" className="mt-3 inline-block font-medium text-emerald-900 underline">
-            Go to sign in
+          <p className="mt-1">
+            {isSellerIntent
+              ? 'Your account is ready. Sign in now to continue setting up your Seller Hub application.'
+              : successMessage}
+          </p>
+          <Link href={loginHref} className="mt-3 inline-block font-medium text-emerald-900 underline">
+            {isSellerIntent ? 'Sign in to Seller Hub' : 'Go to sign in'}
           </Link>
         </div>
       ) : (
@@ -178,23 +177,6 @@ export default function RegisterPage() {
               {error}
             </div>
           ) : null}
-
-          <div>
-            <label htmlFor="customerType" className="block text-sm font-medium text-slate-700">
-              Account type <span className="text-red-600" aria-hidden="true">*</span>
-            </label>
-            <select
-              id="customerType"
-              value={customerType}
-              onChange={(e) => setCustomerType(e.target.value as CustomerType)}
-              className="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-            >
-              <option value="INDIVIDUAL">Individual Customer / Homeowner</option>
-              <option value="CONTRACTOR">Contractor / Builder</option>
-              <option value="BUSINESS">Business Customer</option>
-              <option value="PROFESSIONAL_BUYER">Professional Buyer</option>
-            </select>
-          </div>
 
           <div>
             <label htmlFor="fullName" className="block text-sm font-medium text-slate-700">
@@ -262,49 +244,6 @@ export default function RegisterPage() {
               <p className="mt-1 text-xs text-slate-500">Spaces and hyphens are supported.</p>
             )}
           </div>
-
-          {needsBusiness ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="companyName" className="block text-sm font-medium text-slate-700">
-                  Company name
-                </label>
-                <input
-                  id="companyName"
-                  placeholder="e.g., Shrestha Builders"
-                  aria-invalid={Boolean(fieldErrors.companyName)}
-                  value={companyName}
-                  onChange={(e) => {
-                    setCompanyName(e.target.value);
-                    clearField('companyName');
-                  }}
-                  className={inputClass(Boolean(fieldErrors.companyName))}
-                />
-                {fieldErrors.companyName ? (
-                  <p className="mt-1 text-xs text-red-600">{fieldErrors.companyName}</p>
-                ) : null}
-              </div>
-              <div>
-                <label htmlFor="panVatNumber" className="block text-sm font-medium text-slate-700">
-                  PAN / VAT No.
-                </label>
-                <input
-                  id="panVatNumber"
-                  placeholder="e.g., 123456789"
-                  aria-invalid={Boolean(fieldErrors.panVatNumber)}
-                  value={panVatNumber}
-                  onChange={(e) => {
-                    setPanVatNumber(e.target.value);
-                    clearField('panVatNumber');
-                  }}
-                  className={inputClass(Boolean(fieldErrors.panVatNumber))}
-                />
-                {fieldErrors.panVatNumber ? (
-                  <p className="mt-1 text-xs text-red-600">{fieldErrors.panVatNumber}</p>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
 
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-slate-700">
@@ -404,10 +343,18 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-sm text-slate-600">
         Already have an account?{' '}
-        <Link href="/login" className="font-medium text-amber-700 hover:underline">
+        <Link href={loginHref} className="font-medium text-amber-700 hover:underline">
           Sign in
         </Link>
       </p>
     </Card>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<Card className="p-8 text-sm text-slate-600">Loading registration...</Card>}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

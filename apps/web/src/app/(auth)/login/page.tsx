@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import type { AuthTokenResponse } from '@buildmate/shared-types';
 import { Button, Card } from '@buildmate/ui';
@@ -15,8 +15,12 @@ type LoginFieldErrors = {
   password?: string;
 };
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get('next');
+  const safeNext =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null;
   const { setSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,7 +58,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       setSession(response.data);
-      router.push(getDefaultPortalRoute(response.data.user));
+      router.push(safeNext ?? getDefaultPortalRoute(response.data.user));
     } catch (err) {
       if (err instanceof ApiClientError && err.details?.length) {
         const mapped: LoginFieldErrors = {};
@@ -183,10 +187,21 @@ export default function LoginPage() {
 
       <p className="mt-6 text-center text-sm text-slate-600">
         New to BuildMate?{' '}
-        <Link href="/register" className="font-medium text-amber-700 hover:underline">
-          Create an account
+        <Link
+          href={safeNext === '/seller' ? '/register?role=seller&next=/seller' : '/register'}
+          className="font-medium text-amber-700 hover:underline"
+        >
+          {safeNext === '/seller' ? 'Register as a Seller' : 'Create an account'}
         </Link>
       </p>
     </Card>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<Card className="p-8 text-sm text-slate-600">Loading sign in...</Card>}>
+      <LoginFormContent />
+    </Suspense>
   );
 }
