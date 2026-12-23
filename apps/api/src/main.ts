@@ -2,8 +2,8 @@ import 'reflect-metadata';
 import { Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import * as cookieParserNs from 'cookie-parser';
+import * as helmetNs from 'helmet';
 import { AppModule } from './app.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor.js';
@@ -16,6 +16,11 @@ async function bootstrap(): Promise<void> {
 
   const port = configService.get('API_PORT', { infer: true });
   const corsOrigins = parseCorsOrigins(configService.get('CORS_ORIGINS', { infer: true }));
+
+  const helmet = ((helmetNs as unknown as { default?: () => unknown }).default ??
+    helmetNs) as unknown as () => import('express').RequestHandler;
+  const cookieParser = ((cookieParserNs as unknown as { default?: () => unknown }).default ??
+    cookieParserNs) as unknown as () => import('express').RequestHandler;
 
   app.use(helmet());
   app.use(cookieParser());
