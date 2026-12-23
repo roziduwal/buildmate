@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+@source '../../../packages/ui/dist';
+
+@theme inline {
+  --color-brand-primary: #d97706;
+  --color-brand-primary-dark: #b45309;
+  --color-surface-canvas: #f8fafc;
+  --color-surface-card: #ffffff;
+  --color-ink-primary: #0f172a;
+  --color-ink-muted: #475569;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--color-surface-canvas);
+  color: var(--color-ink-primary);
+}
