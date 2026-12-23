@@ -108,7 +108,10 @@ export class CloudinaryService {
     formData.append('signature', signature);
 
     const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(this.cloudName)}/image/upload`;
-    const response = await fetch(endpoint, { method: 'POST', body: formData });
+    const response = (await fetch(endpoint, { method: 'POST', body: formData })) as unknown as {
+      ok: boolean;
+      json: () => Promise<unknown>;
+    };
 
     if (!response.ok) {
       let errMessage = 'Cloudinary upload failed.';
