@@ -54,7 +54,7 @@ export class AuthController {
     res.cookie(REFRESH_COOKIE_NAME, token, {
       httpOnly: true,
       secure: this.cookieSecure,
-      sameSite: 'lax',
+      sameSite: this.cookieSecure ? 'none' : 'lax',
       path: '/api/v1/auth',
       expires: expiresAt,
     });
@@ -64,7 +64,7 @@ export class AuthController {
     res.clearCookie(REFRESH_COOKIE_NAME, {
       httpOnly: true,
       secure: this.cookieSecure,
-      sameSite: 'lax',
+      sameSite: this.cookieSecure ? 'none' : 'lax',
       path: '/api/v1/auth',
     });
   }

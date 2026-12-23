@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "pnpm -w db:generate && tsc -p tsconfig.build.json",
     "dev": "tsc -p tsconfig.build.json && node --watch dist/main.js",
     "start": "node dist/main.js",
     "start:prod": "node dist/main.js",
+    "seed:admin": "tsx scripts/seed-admin.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test",
     "test": "vitest run",

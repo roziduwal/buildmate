@@ -55,7 +55,10 @@ export class StorageService {
 
   constructor(private readonly configService: ConfigService<EnvConfig, true>) {
     // Kept outside public web root; S3/MinIO adapter can replace this behind the same interface.
-    this.privateRoot = resolve(process.cwd(), 'storage', 'private');
+    // On serverless platforms (e.g., Vercel), the deployment directory is read-only so use /tmp.
+    this.privateRoot = process.env.VERCEL
+      ? resolve('/tmp', 'buildmate-storage', 'private')
+      : resolve(process.cwd(), 'storage', 'private');
     this.signingSecret = this.configService.get('JWT_ACCESS_SECRET', { infer: true });
   }
 
