@@ -100,36 +100,7 @@ describe.skipIf(!hasDatabase)('Auth, Sessions, RBAC & Security (PostgreSQL Integ
     expect(regRes.body.data).not.toHaveProperty('passwordHash');
     expect(regRes.body.data).not.toHaveProperty('verificationToken');
 
-    // Login blocked prior to email verification
-    const unverifiedRes = await request(app.getHttpServer())
-      .post('/api/v1/auth/login')
-      .send({ email, password })
-      .expect(403);
-    expect(unverifiedRes.body.error.code).toBe('EMAIL_NOT_VERIFIED');
-
-    // Simulate clicking emailed link by issuing a fresh known token in DB
-    const rawVerify = generateOpaqueToken();
-    await prisma.verificationToken.create({
-      data: {
-        userId,
-        purpose: 'EMAIL_VERIFY',
-        tokenHash: hashOpaqueToken(rawVerify),
-        expiresAt: new Date(Date.now() + 3600_000),
-      },
-    });
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/verify-email')
-      .send({ token: rawVerify })
-      .expect(200);
-
-    // Token is single-use
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/verify-email')
-      .send({ token: rawVerify })
-      .expect(400);
-
-    // Login succeeds & sets HttpOnly cookie
+    // Login succeeds immediately without email verification & sets HttpOnly cookie
     const loginRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email, password })
@@ -201,7 +172,6 @@ describe.skipIf(!hasDatabase)('Auth, Sessions, RBAC & Security (PostgreSQL Integ
         fullName: 'Lock Test User',
         passwordHash: await hashPassword('CorrectPassword2026'),
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
         userRoles: { create: { roleId: role.id } },
       },
     });
@@ -239,7 +209,6 @@ describe.skipIf(!hasDatabase)('Auth, Sessions, RBAC & Security (PostgreSQL Integ
         fullName: 'Super Admin Test',
         passwordHash: await hashPassword('SuperStrongPass2026'),
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
         userRoles: { create: { roleId: superRole.id } },
       },
     });
@@ -249,7 +218,6 @@ describe.skipIf(!hasDatabase)('Auth, Sessions, RBAC & Security (PostgreSQL Integ
         fullName: 'Admin Test',
         passwordHash: await hashPassword('AdminStrongPass2026'),
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
         userRoles: { create: { roleId: adminRole.id } },
       },
     });
@@ -285,7 +253,6 @@ describe.skipIf(!hasDatabase)('Auth, Sessions, RBAC & Security (PostgreSQL Integ
         fullName: 'Reset User',
         passwordHash: await hashPassword('OldPassword2026'),
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
         userRoles: { create: { roleId: role.id } },
       },
     });

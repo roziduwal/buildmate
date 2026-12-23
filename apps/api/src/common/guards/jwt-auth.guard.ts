@@ -128,7 +128,6 @@ export class JwtAuthGuard implements CanActivate {
       email: user.email,
       fullName: user.fullName,
       status: user.status,
-      emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
       roles: Array.from(roleSet),
       permissions: Array.from(permissionSet),
       preferredLocale: user.preferredLocale,

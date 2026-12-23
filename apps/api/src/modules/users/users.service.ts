@@ -21,7 +21,6 @@ export class UsersService {
         phone: true,
         fullName: true,
         status: true,
-        emailVerifiedAt: true,
         phoneVerifiedAt: true,
         preferredLocale: true,
         preferredCurrency: true,
@@ -83,7 +82,7 @@ export class UsersService {
   async listUsers(params: { page: number; limit: number; status?: string; q?: string }) {
     const where = {
       deletedAt: null,
-      ...(params.status ? { status: params.status as 'ACTIVE' | 'SUSPENDED' | 'LOCKED' | 'DEACTIVATED' | 'PENDING_VERIFICATION' } : {}),
+      ...(params.status ? { status: params.status as 'ACTIVE' | 'SUSPENDED' | 'LOCKED' | 'DEACTIVATED' } : {}),
       ...(params.q
         ? {
             OR: [
@@ -103,7 +102,6 @@ export class UsersService {
           phone: true,
           fullName: true,
           status: true,
-          emailVerifiedAt: true,
           lastLoginAt: true,
           createdAt: true,
           userRoles: { include: { role: { select: { code: true, name: true } } } },

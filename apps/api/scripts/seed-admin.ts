@@ -35,14 +35,12 @@ async function main(): Promise<void> {
         fullName,
         passwordHash,
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
       },
       create: {
         email,
         fullName,
         passwordHash,
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
       },
     });
 

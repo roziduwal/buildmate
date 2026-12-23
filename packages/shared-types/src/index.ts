@@ -58,7 +58,6 @@ export type AuthenticatedUserSummary = {
   email: string;
   fullName: string;
   status: string;
-  emailVerifiedAt: string | null;
   roles: RoleCode[];
   permissions: string[];
   preferredLocale: string;

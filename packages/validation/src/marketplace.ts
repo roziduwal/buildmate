@@ -135,6 +135,16 @@ export const createMasterProductSchema = z
     baseUnitCode: z.string().trim().min(1).max(24),
     description: z.string().trim().min(5).max(5000),
     warrantySummary: z.string().trim().max(255).optional(),
+    images: z
+      .array(
+        z.object({
+          url: z.string().trim().url('Image URL must be a valid URL').max(512),
+          altText: z.string().trim().max(255).optional(),
+          isPrimary: z.boolean().optional(),
+        }),
+      )
+      .max(10)
+      .default([]),
     variants: z
       .array(
         z.object({

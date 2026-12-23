@@ -59,7 +59,6 @@ describe.skipIf(!hasDatabase)('BuildMate Full Marketplace QA & Isolation Suite',
         fullName,
         passwordHash: await hashPassword('StrongTestPass2026'),
         status: 'ACTIVE',
-        emailVerifiedAt: new Date(),
         userRoles: { create: { roleId: role.id } },
       },
     });

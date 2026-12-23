@@ -15,6 +15,7 @@ interface ProductDetail {
   baseUnit: { code: string; name: string };
   brand: { name: string } | null;
   category: { name: string; slug: string };
+  images: Array<{ id: string; url: string; altText: string | null; isPrimary: boolean }>;
   attributeValues: Array<{ id: string; valueText: string | null; valueNumber: string | null; attribute: { name: string } }>;
   offers: Array<{
     id: string;
@@ -88,6 +89,19 @@ export default function ProductDetailPage({ params }: { params: Promise<{ slug: 
         {product.modelNumber ? ` · Model ${product.modelNumber}` : ''}
         {` · Base Unit: ${product.baseUnit.name}`}
       </p>
+      {product.images.length > 0 ? (
+        <div className="mt-5 flex flex-wrap gap-3">
+          {product.images.map((img) => (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              key={img.id}
+              src={img.url}
+              alt={img.altText ?? product.name}
+              className="h-56 w-56 rounded-xl border border-slate-200 bg-white object-cover"
+            />
+          ))}
+        </div>
+      ) : null}
       <p className="mt-4 max-w-3xl text-sm text-slate-700">{product.description}</p>
 
       {notice ? <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div> : null}

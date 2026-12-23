@@ -171,6 +171,18 @@ export class CatalogueService {
         },
       });
 
+      for (const [index, image] of input.images.entries()) {
+        await tx.productImage.create({
+          data: {
+            masterProductId: product.id,
+            url: image.url,
+            altText: image.altText ?? input.name,
+            sortOrder: index,
+            isPrimary: image.isPrimary ?? index === 0,
+          },
+        });
+      }
+
       for (const variant of input.variants) {
         await tx.productVariant.create({
           data: {
@@ -218,6 +230,7 @@ export class CatalogueService {
         include: {
           category: true,
           brand: true,
+          images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
           variants: true,
           attributeValues: { include: { attribute: true } },
         },
@@ -250,6 +263,7 @@ export class CatalogueService {
         include: {
           category: { select: { id: true, slug: true, name: true } },
           brand: { select: { id: true, slug: true, name: true } },
+          images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
           variants: { where: { isActive: true }, take: 5 },
           offers: {
             where: { status: 'ACTIVE', deletedAt: null, seller: { status: 'APPROVED', deletedAt: null } },

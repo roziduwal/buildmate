@@ -10,7 +10,6 @@ interface AdminUserRow {
   email: string;
   fullName: string;
   status: string;
-  emailVerifiedAt: string | null;
   lastLoginAt: string | null;
   userRoles: Array<{ role: { code: string; name: string } }>;
 }
@@ -111,7 +110,6 @@ export default function AdminUsersPage() {
         >
           <option value="">All Statuses</option>
           <option value="ACTIVE">ACTIVE</option>
-          <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
           <option value="SUSPENDED">SUSPENDED</option>
           <option value="LOCKED">LOCKED</option>
         </select>

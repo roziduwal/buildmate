@@ -15,9 +15,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
-  ResendVerificationInput,
   ResetPasswordInput,
-  VerifyEmailInput,
 } from '@buildmate/validation';
 import {
   generateOpaqueToken,
@@ -54,7 +52,6 @@ export class AuthService {
   private readonly secretKey: Uint8Array;
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlDays: number;
-  private readonly verifyTtlHours: number;
   private readonly resetTtlMinutes: number;
   private readonly maxFailedAttempts: number;
   private readonly lockoutMinutes: number;
@@ -69,7 +66,6 @@ export class AuthService {
     );
     this.accessTtlSeconds = this.configService.get('JWT_ACCESS_TTL_SECONDS', { infer: true });
     this.refreshTtlDays = this.configService.get('REFRESH_TOKEN_TTL_DAYS', { infer: true });
-    this.verifyTtlHours = this.configService.get('VERIFICATION_TOKEN_TTL_HOURS', { infer: true });
     this.resetTtlMinutes = this.configService.get('RESET_TOKEN_TTL_MINUTES', { infer: true });
     this.maxFailedAttempts = this.configService.get('AUTH_MAX_FAILED_ATTEMPTS', { infer: true });
     this.lockoutMinutes = this.configService.get('AUTH_LOCKOUT_MINUTES', { infer: true });
@@ -130,7 +126,6 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       status: user.status,
-      emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
       roles: Array.from(roles),
       permissions: Array.from(permissions),
       preferredLocale: user.preferredLocale,
@@ -174,7 +169,6 @@ export class AuthService {
     const roleCode = CUSTOMER_TYPE_TO_ROLE[input.customerType];
     const role = await this.prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
     const passwordHash = await hashPassword(input.password);
-    const now = new Date();
 
     const createdUser = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -184,7 +178,6 @@ export class AuthService {
           fullName: input.fullName,
           passwordHash,
           status: 'ACTIVE',
-          emailVerifiedAt: now,
           preferredLocale: input.preferredLocale,
           preferredCurrency: input.preferredCurrency,
         },
@@ -230,108 +223,6 @@ export class AuthService {
       userId: createdUser.id,
       message: 'Account created successfully. You can now sign in.',
     };
-  }
-
-  async verifyEmail(input: VerifyEmailInput, meta: RequestMeta): Promise<{ verified: true }> {
-    const tokenHash = hashOpaqueToken(input.token);
-    const token = await this.prisma.verificationToken.findUnique({ where: { tokenHash } });
-
-    if (!token || token.purpose !== 'EMAIL_VERIFY' || token.usedAt !== null) {
-      throw new BadRequestException({
-        code: 'INVALID_VERIFICATION_TOKEN',
-        message: 'Verification link is invalid or has already been used.',
-      });
-    }
-
-    if (token.expiresAt < new Date()) {
-      throw new BadRequestException({
-        code: 'VERIFICATION_TOKEN_EXPIRED',
-        message: 'Verification link has expired. Please request a new one.',
-      });
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      const now = new Date();
-      await tx.verificationToken.update({
-        where: { id: token.id },
-        data: { usedAt: now },
-      });
-
-      await tx.user.update({
-        where: { id: token.userId },
-        data: {
-          emailVerifiedAt: now,
-          status: 'ACTIVE',
-        },
-      });
-
-      await this.auditService.record(
-        {
-          actorId: token.userId,
-          action: 'auth.email_verified',
-          entityType: 'User',
-          entityId: token.userId,
-          ipAddress: meta.ipAddress,
-          userAgent: meta.userAgent,
-          requestId: meta.requestId,
-        },
-        tx,
-      );
-    });
-
-    return { verified: true };
-  }
-
-  async resendVerification(
-    input: ResendVerificationInput,
-    meta: RequestMeta,
-  ): Promise<{ message: string }> {
-    const genericMessage =
-      'If an unverified account exists for that email, a verification link has been queued.';
-
-    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
-    if (!user || user.deletedAt || user.status !== 'PENDING_VERIFICATION') {
-      return { message: genericMessage };
-    }
-
-    const rawToken = generateOpaqueToken();
-    const tokenHash = hashOpaqueToken(rawToken);
-    const expiresAt = new Date(Date.now() + this.verifyTtlHours * 60 * 60 * 1000);
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.verificationToken.updateMany({
-        where: { userId: user.id, purpose: 'EMAIL_VERIFY', usedAt: null },
-        data: { usedAt: new Date() },
-      });
-      await tx.verificationToken.create({
-        data: { userId: user.id, purpose: 'EMAIL_VERIFY', tokenHash, expiresAt },
-      });
-      await tx.outboxEvent.create({
-        data: {
-          eventType: 'auth.email_verification_requested',
-          aggregateType: 'User',
-          aggregateId: user.id,
-          payloadJson: {
-            email: user.email,
-            expiresAt: expiresAt.toISOString(),
-          },
-        },
-      });
-      await this.auditService.record(
-        {
-          actorId: user.id,
-          action: 'auth.verification_resent',
-          entityType: 'User',
-          entityId: user.id,
-          ipAddress: meta.ipAddress,
-          userAgent: meta.userAgent,
-          requestId: meta.requestId,
-        },
-        tx,
-      );
-    });
-
-    return { message: genericMessage };
   }
 
   async login(input: LoginInput, meta: RequestMeta): Promise<LoginResult> {

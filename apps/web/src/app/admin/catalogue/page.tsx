@@ -28,6 +28,7 @@ interface ProductRow {
   modelNumber: string | null;
   category: { name: string };
   brand: { name: string } | null;
+  images?: Array<{ id: string; url: string; altText: string | null; isPrimary: boolean }>;
   _count: { offers: number };
 }
 
@@ -54,6 +55,8 @@ export default function AdminCataloguePage() {
   const [prodDesc, setProdDesc] = useState('');
   const [prodUnit, setProdUnit] = useState('PIECE');
   const [prodVariant, setProdVariant] = useState('Standard');
+  const [prodImageUrl, setProdImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!accessToken) return;
@@ -91,6 +94,19 @@ export default function AdminCataloguePage() {
     };
   }, [authFetch, accessToken]);
 
+  function formatApiError(err: unknown, fallback: string): string {
+    if (err instanceof ApiClientError) {
+      if (err.details && err.details.length > 0) {
+        const detailText = err.details
+          .map((d) => (d.field ? `${d.field}: ${d.message}` : d.message))
+          .join(' · ');
+        return `${err.message} (${detailText})`;
+      }
+      return err.message;
+    }
+    return fallback;
+  }
+
   async function addBrand(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -105,7 +121,7 @@ export default function AdminCataloguePage() {
       setNotice('Brand created.');
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to create brand.');
+      setError(formatApiError(err, 'Unable to create brand.'));
     }
   }
 
@@ -127,7 +143,28 @@ export default function AdminCataloguePage() {
       setNotice('Category created.');
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to create category.');
+      setError(formatApiError(err, 'Unable to create category.'));
+    }
+  }
+
+  async function handleProductImageUpload(file: File | null) {
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await authFetch<{ url: string }>('/files/images?folder=products', {
+        method: 'POST',
+        body: formData,
+      });
+      setProdImageUrl(res.data.url);
+      setNotice('Image uploaded to Cloudinary.');
+    } catch (err) {
+      setError(formatApiError(err, 'Unable to upload image to Cloudinary.'));
+    } finally {
+      setUploadingImage(false);
     }
   }
 
@@ -146,16 +183,28 @@ export default function AdminCataloguePage() {
           isUnbrandedCommodity: !prodBrandId,
           baseUnitCode: prodUnit,
           description: prodDesc,
+          ...(prodImageUrl.trim()
+            ? {
+                images: [
+                  {
+                    url: prodImageUrl.trim(),
+                    altText: prodName.trim() || undefined,
+                    isPrimary: true,
+                  },
+                ],
+              }
+            : {}),
           variants: [{ title: prodVariant }],
         }),
       });
       setProdName('');
       setProdModel('');
       setProdDesc('');
+      setProdImageUrl('');
       setNotice('Approved master product created.');
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to create product.');
+      setError(formatApiError(err, 'Unable to create product.'));
     }
   }
 
@@ -199,9 +248,54 @@ export default function AdminCataloguePage() {
               </select>
               <input required placeholder="Base Unit (PIECE, KG, BAG, METER, LITRE...)" value={prodUnit} onChange={(e) => setProdUnit(e.target.value.toUpperCase())} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
               <input required placeholder="Default Variant Title (e.g. 50kg Bag)" value={prodVariant} onChange={(e) => setProdVariant(e.target.value)} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
-              <textarea required placeholder="Standardized technical description" value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} className="sm:col-span-2 min-h-[80px] rounded-lg border border-slate-300 p-3 text-sm" />
+              <textarea required minLength={5} placeholder="Standardized technical description (min 5 characters)" value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} className="sm:col-span-2 min-h-[80px] rounded-lg border border-slate-300 p-3 text-sm" />
+              <div className="sm:col-span-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-slate-700">
+                    Product Image (Cloudinary)
+                  </label>
+                  <label className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                    {uploadingImage ? 'Uploading...' : 'Upload Image'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingImage}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        void handleProductImageUpload(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                <input
+                  type="url"
+                  placeholder="https://res.cloudinary.com/... (auto-filled after upload, or paste URL)"
+                  value={prodImageUrl}
+                  onChange={(e) => setProdImageUrl(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs"
+                />
+                {prodImageUrl ? (
+                  <div className="flex items-center gap-3 pt-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={prodImageUrl}
+                      alt="Product preview"
+                      className="h-14 w-14 rounded-md border border-slate-200 object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProdImageUrl('')}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Remove image
+                    </button>
+                  </div>
+                ) : null}
+              </div>
               <div className="sm:col-span-2">
-                <Button type="submit">Publish Master Product</Button>
+                <Button type="submit" disabled={uploadingImage}>Publish Master Product</Button>
               </div>
             </form>
           </Card>
@@ -212,12 +306,26 @@ export default function AdminCataloguePage() {
             <div className="space-y-2">
               {products.map((p) => (
                 <Card key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                  <div>
-                    <p className="font-semibold text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {p.productCode} · {p.category.name} · {p.brand?.name ?? 'Commodity'}
-                      {p.modelNumber ? ` · ${p.modelNumber}` : ''}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    {p.images?.[0]?.url ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={p.images[0].url}
+                        alt={p.images[0].altText ?? p.name}
+                        className="h-12 w-12 rounded-md border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-400">
+                        No img
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-semibold text-slate-900">{p.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {p.productCode} · {p.category.name} · {p.brand?.name ?? 'Commodity'}
+                        {p.modelNumber ? ` · ${p.modelNumber}` : ''}
+                      </p>
+                    </div>
                   </div>
                   <Badge tone="blue">{p._count.offers} offer(s)</Badge>
                 </Card>

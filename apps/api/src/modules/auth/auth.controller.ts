@@ -7,16 +7,12 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  resendVerificationSchema,
   resetPasswordSchema,
-  verifyEmailSchema,
   type ChangePasswordInput,
   type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
-  type ResendVerificationInput,
   type ResetPasswordInput,
-  type VerifyEmailInput,
 } from '@buildmate/validation';
 import {
   CurrentUser,
@@ -77,26 +73,6 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.authService.register(body, this.getMeta(req));
-  }
-
-  @Public()
-  @Post('verify-email')
-  @HttpCode(HttpStatus.OK)
-  verifyEmail(
-    @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailInput,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.authService.verifyEmail(body, this.getMeta(req));
-  }
-
-  @Public()
-  @Post('resend-verification')
-  @HttpCode(HttpStatus.OK)
-  resendVerification(
-    @Body(new ZodValidationPipe(resendVerificationSchema)) body: ResendVerificationInput,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.authService.resendVerification(body, this.getMeta(req));
   }
 
   @Public()

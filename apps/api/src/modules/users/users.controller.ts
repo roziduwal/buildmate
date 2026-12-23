@@ -19,7 +19,7 @@ import { UsersService } from './users.service.js';
 
 const adminUsersQuerySchema = paginationQuerySchema.extend({
   status: z
-    .enum(['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'LOCKED', 'DEACTIVATED'])
+    .enum(['ACTIVE', 'SUSPENDED', 'LOCKED', 'DEACTIVATED'])
     .optional(),
   q: z.string().trim().max(120).optional(),
 });
