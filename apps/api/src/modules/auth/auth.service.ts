@@ -174,9 +174,7 @@ export class AuthService {
     const roleCode = CUSTOMER_TYPE_TO_ROLE[input.customerType];
     const role = await this.prisma.role.findUniqueOrThrow({ where: { code: roleCode } });
     const passwordHash = await hashPassword(input.password);
-    const rawVerifyToken = generateOpaqueToken();
-    const tokenHash = hashOpaqueToken(rawVerifyToken);
-    const expiresAt = new Date(Date.now() + this.verifyTtlHours * 60 * 60 * 1000);
+    const now = new Date();
 
     const createdUser = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -185,7 +183,8 @@ export class AuthService {
           phone: input.phone ?? null,
           fullName: input.fullName,
           passwordHash,
-          status: 'PENDING_VERIFICATION',
+          status: 'ACTIVE',
+          emailVerifiedAt: now,
           preferredLocale: input.preferredLocale,
           preferredCurrency: input.preferredCurrency,
         },
@@ -209,30 +208,6 @@ export class AuthService {
         });
       }
 
-      await tx.verificationToken.create({
-        data: {
-          userId: user.id,
-          purpose: 'EMAIL_VERIFY',
-          tokenHash,
-          expiresAt,
-        },
-      });
-
-      // Transactional outbox ensures reliable email delivery without leaking raw tokens in API responses.
-      await tx.outboxEvent.create({
-        data: {
-          eventType: 'auth.email_verification_requested',
-          aggregateType: 'User',
-          aggregateId: user.id,
-          payloadJson: {
-            email: user.email,
-            fullName: user.fullName,
-            tokenHashPrefix: tokenHash.slice(0, 12),
-            expiresAt: expiresAt.toISOString(),
-          },
-        },
-      });
-
       await this.auditService.record(
         {
           actorId: user.id,
@@ -253,7 +228,7 @@ export class AuthService {
 
     return {
       userId: createdUser.id,
-      message: 'Account created. Please verify your email address before signing in.',
+      message: 'Account created successfully. You can now sign in.',
     };
   }
 
@@ -404,13 +379,6 @@ export class AuthService {
         message: shouldLock
           ? 'Too many failed attempts. Account temporarily locked.'
           : 'Invalid email or password.',
-      });
-    }
-
-    if (user.status === 'PENDING_VERIFICATION') {
-      throw new ForbiddenException({
-        code: 'EMAIL_NOT_VERIFIED',
-        message: 'Please verify your email address before signing in.',
       });
     }
 
