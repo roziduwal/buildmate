@@ -76,8 +76,8 @@ export default function RegisterPage() {
 
     if (!password) {
       next.password = 'Password is required.';
-    } else if (password.length < 10) {
-      next.password = 'Password must be at least 10 characters long.';
+    } else if (password.length < 8) {
+      next.password = 'Password must be at least 8 characters long.';
     } else if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
       next.password = 'Password must include uppercase, lowercase, and a number.';
     }
@@ -348,7 +348,7 @@ export default function RegisterPage() {
               <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>
             ) : (
               <p className="mt-1 text-xs text-slate-500">
-                Minimum 10 characters with uppercase, lowercase, and a number.
+                Minimum 8 characters with uppercase, lowercase, and a number.
               </p>
             )}
           </div>
